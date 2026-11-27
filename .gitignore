@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# Virtual environments
+env/
+venv/
+.venv/
+
+# Database (never commit!)
+db.sqlite3
+db.sqlite3-journal
+
+# Temporary audio downloads
+media/
+tmp/
+
+# Environment / secrets
+.env
+
+# Test coverage
+.coverage
+htmlcov/
+
+# Collected static files
+staticfiles/
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
