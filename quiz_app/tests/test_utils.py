@@ -150,6 +150,12 @@ class GeminiTests(TestCase):
         self.assertIn("exactly 4 different", prompt)
         self.assertIn('{"title": "...", ', prompt)
 
+    def test_prompt_asks_for_content_questions(self):
+        """Questions are about the content and call it 'the video'."""
+        prompt = utils.build_prompt("My transcript")
+        self.assertIn("Ask about the content of the video", prompt)
+        self.assertIn("never as 'the transcript'", prompt)
+
     @override_settings(GEMINI_API_KEY="")
     def test_missing_api_key_raises(self):
         """Without an API key the generation fails with 500."""
