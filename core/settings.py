@@ -78,14 +78,13 @@ DATABASES = {
     }
 }
 
+# Same rules as the provided frontend (at least 6 characters). Stricter
+# Django validators are not used because the frontend only shows errors of
+# the username field and would display "undefined" to the user.
 AUTH_PASSWORD_VALIDATORS = [
-    {"NAME": "django.contrib.auth.password_validation."
-             "UserAttributeSimilarityValidator"},
     {"NAME": "django.contrib.auth.password_validation."
              "MinimumLengthValidator",
      "OPTIONS": {"min_length": 6}},
-    {"NAME": "django.contrib.auth.password_validation."
-             "CommonPasswordValidator"},
     {"NAME": "django.contrib.auth.password_validation."
              "NumericPasswordValidator"},
 ]

@@ -71,6 +71,20 @@ class RegistrationTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("password", response.json())
 
+    def test_username_is_unique_ignoring_case(self):
+        """'Anna' cannot be registered when 'anna' already exists."""
+        User.objects.create_user("anna", "other@example.com", PASSWORD)
+        response = self.client.post(self.url, registration_data(
+            username="Anna"))
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("username", response.json())
+
+    def test_simple_password_like_frontend_rule_is_accepted(self):
+        """Passwords allowed by the frontend are accepted."""
+        response = self.client.post(self.url, registration_data(
+            password="Test1234", confirmed_password="Test1234"))
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
     def test_invalid_email_returns_400(self):
         """Malformed e-mail addresses are rejected."""
         for email in ["test@@test.de", "test @test.de", "test@.de", ""]:
@@ -132,6 +146,16 @@ class LoginTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
         self.assertEqual(response.json()["detail"],
                          "Invalid username or password.")
+
+    def test_login_ignores_case_of_username(self):
+        """'ANNA' logs in the user 'anna'; the password stays exact."""
+        response = self.client.post(
+            self.url, {"username": "ANNA", "password": PASSWORD})
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.json()["user"]["username"], "anna")
+        response = self.client.post(
+            self.url, {"username": "ANNA", "password": PASSWORD.upper()})
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
 
     def test_missing_fields_return_400(self):
         """Username and password are required."""

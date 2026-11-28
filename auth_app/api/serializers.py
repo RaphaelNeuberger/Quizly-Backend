@@ -10,6 +10,12 @@ from rest_framework.exceptions import AuthenticationFailed
 LOGIN_FAILED_MESSAGE = "Invalid username or password."
 
 
+def find_stored_username(username):
+    """Return the stored spelling of a username, ignoring the case."""
+    user = User.objects.filter(username__iexact=username).first()
+    return user.username if user else username
+
+
 class RegistrationSerializer(serializers.ModelSerializer):
     """Validate the sign-up data and create a new user."""
 
@@ -22,6 +28,13 @@ class RegistrationSerializer(serializers.ModelSerializer):
             "password": {"write_only": True},
             "email": {"required": True, "allow_blank": False},
         }
+
+    def validate_username(self, value):
+        """Reject usernames that only differ in upper and lower case."""
+        if User.objects.filter(username__iexact=value).exists():
+            raise serializers.ValidationError(
+                "A user with that username already exists.")
+        return value
 
     def validate_email(self, value):
         """Normalise the e-mail address and make sure it is unused."""
@@ -55,8 +68,8 @@ class LoginSerializer(serializers.Serializer):
 
     def validate(self, attrs):
         """Return the user or fail with a generic error message."""
-        user = authenticate(
-            username=attrs["username"], password=attrs["password"])
+        username = find_stored_username(attrs["username"])
+        user = authenticate(username=username, password=attrs["password"])
         if user is None:
             raise AuthenticationFailed(LOGIN_FAILED_MESSAGE)
         attrs["user"] = user
