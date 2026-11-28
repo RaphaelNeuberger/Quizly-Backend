@@ -93,9 +93,12 @@ class DownloadAndTranscribeTests(TestCase):
     def test_download_error_raises_validation_error(self, youtube_dl):
         """Unavailable videos lead to a 400 validation error."""
         downloader = youtube_dl.return_value.__enter__.return_value
-        downloader.extract_info.side_effect = yt_dlp.utils.DownloadError("x")
-        with self.assertRaises(ValidationError):
-            utils.download_audio(VIDEO_URL, "/tmp")
+        downloader.extract_info.side_effect = yt_dlp.utils.DownloadError(
+            "not a bot")
+        with self.assertLogs("quiz_app.utils", "WARNING") as logs:
+            with self.assertRaises(ValidationError):
+                utils.download_audio(VIDEO_URL, "/tmp")
+        self.assertIn("not a bot", logs.output[0])
 
     @patch("quiz_app.utils.load_whisper_model")
     def test_transcribe_returns_text(self, load_model):
@@ -171,6 +174,18 @@ class GeminiTests(TestCase):
         generate.side_effect = genai_errors.APIError(503, {})
         with self.assertRaises(QuizGenerationFailed):
             utils.request_quiz_json("prompt")
+
+    @override_settings(GEMINI_API_KEY="key")
+    @patch("quiz_app.utils.genai.Client")
+    def test_api_error_reason_is_logged(self, client):
+        """The original Gemini error is written to the server log."""
+        generate = client.return_value.models.generate_content
+        generate.side_effect = genai_errors.APIError(
+            404, {"error": {"message": "model not available"}})
+        with self.assertLogs("quiz_app.utils", "ERROR") as logs:
+            with self.assertRaises(QuizGenerationFailed):
+                utils.request_quiz_json("prompt")
+        self.assertIn("model not available", logs.output[0])
 
     def test_parse_valid_quiz(self):
         """Valid JSON with ten complete questions is accepted."""

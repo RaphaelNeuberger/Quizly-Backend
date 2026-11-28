@@ -7,6 +7,7 @@ quiz with ten questions and four answer options each.
 """
 
 import json
+import logging
 import re
 import tempfile
 from functools import lru_cache
@@ -23,6 +24,8 @@ from rest_framework.exceptions import ValidationError
 
 from .api.exceptions import QuizGenerationFailed
 from .models import Question, Quiz
+
+logger = logging.getLogger(__name__)
 
 YOUTUBE_HOSTS = {
     "youtube.com", "www.youtube.com", "m.youtube.com",
@@ -95,8 +98,15 @@ def download_audio(video_url, target_dir):
         with yt_dlp.YoutubeDL(options) as downloader:
             info = downloader.extract_info(video_url, download=True)
             return downloader.prepare_filename(info)
-    except yt_dlp.utils.DownloadError:
+    except yt_dlp.utils.DownloadError as error:
+        logger.warning("Download of %s failed: %s", video_url, error)
         raise ValidationError({"url": ["The video could not be loaded."]})
+
+
+def generation_error(message, reason=""):
+    """Log why the quiz generation failed and return the API error."""
+    logger.error("Quiz generation failed: %s %s", message, reason)
+    return QuizGenerationFailed(message)
 
 
 @lru_cache(maxsize=1)
@@ -111,8 +121,8 @@ def transcribe_audio(audio_path):
     """Transcribe an audio file with Whisper and return the text."""
     try:
         result = load_whisper_model().transcribe(audio_path, fp16=False)
-    except FileNotFoundError:
-        raise QuizGenerationFailed("FFmpeg is not installed.")
+    except FileNotFoundError as error:
+        raise generation_error("FFmpeg is not installed.", error)
     transcript = result.get("text", "").strip()
     if not transcript:
         raise ValidationError({"url": ["The video contains no speech."]})
@@ -138,7 +148,7 @@ def build_prompt(transcript):
 def request_quiz_json(prompt):
     """Send the prompt to Gemini and return the raw JSON answer."""
     if not settings.GEMINI_API_KEY:
-        raise QuizGenerationFailed("GEMINI_API_KEY is not configured.")
+        raise generation_error("GEMINI_API_KEY is not configured.")
     client = genai.Client(api_key=settings.GEMINI_API_KEY)
     try:
         response = client.models.generate_content(
@@ -146,8 +156,8 @@ def request_quiz_json(prompt):
             contents=prompt,
             config={"response_mime_type": "application/json"},
         )
-    except genai_errors.APIError:
-        raise QuizGenerationFailed("The AI service is not reachable.")
+    except genai_errors.APIError as error:
+        raise generation_error("The AI service is not reachable.", error)
     return response.text or ""
 
 
@@ -179,10 +189,11 @@ def parse_quiz_data(raw_json):
     """Parse and validate the quiz JSON returned by Gemini."""
     try:
         data = json.loads(raw_json)
-    except json.JSONDecodeError:
-        raise QuizGenerationFailed("The AI returned an invalid quiz.")
+    except json.JSONDecodeError as error:
+        raise generation_error("The AI returned an invalid quiz.", error)
     if not is_valid_quiz(data):
-        raise QuizGenerationFailed("The AI returned an incomplete quiz.")
+        raise generation_error(
+            "The AI returned an incomplete quiz.", raw_json[:300])
     return data
 
 

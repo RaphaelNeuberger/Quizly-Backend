@@ -89,6 +89,14 @@ AUTH_PASSWORD_VALIDATORS = [
              "NumericPasswordValidator"},
 ]
 
+# Print the reason of failed quiz generations in the server terminal.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"console": {"class": "logging.StreamHandler"}},
+    "loggers": {"quiz_app": {"handlers": ["console"], "level": "INFO"}},
+}
+
 LANGUAGE_CODE = "en-us"
 TIME_ZONE = "UTC"
 USE_I18N = True
