@@ -110,6 +110,7 @@ All values are read from `.env` (see `.env.example`).
 | `GEMINI_API_KEY` | – | Your Gemini API key (required for quiz generation) |
 | `GEMINI_MODEL` | `gemini-3.8-flash` | Gemini Flash model name |
 | `WHISPER_MODEL` | `base` | Whisper model (`tiny`, `base`, `small`, `medium`, `large`) |
+| `QUIZ_MAX_VIDEO_MINUTES` | `30` | Longer videos and live streams are rejected with `400` |
 | `YTDLP_COOKIE_FILE` | – | Optional path to an exported YouTube `cookies.txt` |
 | `YTDLP_COOKIES_FROM_BROWSER` | – | Optional browser to read YouTube cookies from (e.g. `firefox`) |
 

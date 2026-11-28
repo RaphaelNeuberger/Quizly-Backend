@@ -68,12 +68,33 @@ class DownloadAndTranscribeTests(TestCase):
     def test_download_returns_file_path(self, youtube_dl):
         """The prepared file name of the download is returned."""
         downloader = youtube_dl.return_value.__enter__.return_value
+        downloader.extract_info.return_value = {"duration": 60}
         downloader.prepare_filename.return_value = "/tmp/audio.webm"
         path = utils.download_audio(VIDEO_URL, "/tmp")
         self.assertEqual(path, "/tmp/audio.webm")
+        downloader.process_ie_result.assert_called_once()
         options = youtube_dl.call_args.args[0]
         self.assertEqual(options["format"], "bestaudio/best")
         self.assertTrue(options["noplaylist"])
+
+    @override_settings(QUIZ_MAX_VIDEO_MINUTES=30)
+    @patch("quiz_app.utils.yt_dlp.YoutubeDL")
+    def test_long_video_is_rejected_before_download(self, youtube_dl):
+        """Videos above the limit return 400 and are not downloaded."""
+        downloader = youtube_dl.return_value.__enter__.return_value
+        downloader.extract_info.return_value = {"duration": 31 * 60}
+        with self.assertRaisesMessage(ValidationError, "30 minutes"):
+            utils.download_audio(VIDEO_URL, "/tmp")
+        downloader.process_ie_result.assert_not_called()
+
+    def test_live_stream_is_rejected(self):
+        """Live streams have no fixed length and are rejected."""
+        with self.assertRaisesMessage(ValidationError, "Live streams"):
+            utils.check_video_length({"is_live": True})
+
+    def test_video_without_duration_is_accepted(self):
+        """A missing duration does not block the download."""
+        utils.check_video_length({})
 
     def test_download_options_without_cookies(self):
         """By default no cookies are passed to yt-dlp."""

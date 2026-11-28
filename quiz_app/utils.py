@@ -87,6 +87,7 @@ def build_download_options(target_dir):
         "noplaylist": True,
         "quiet": True,
         "no_warnings": True,
+        "noprogress": True,
     }
     if settings.YTDLP_COOKIE_FILE:
         options["cookiefile"] = settings.YTDLP_COOKIE_FILE
@@ -95,12 +96,24 @@ def build_download_options(target_dir):
     return options
 
 
+def check_video_length(info):
+    """Reject live streams and videos above the configured length."""
+    if info.get("is_live"):
+        raise ValidationError({"url": ["Live streams are not supported."]})
+    limit = settings.QUIZ_MAX_VIDEO_MINUTES
+    if (info.get("duration") or 0) > limit * 60:
+        raise ValidationError(
+            {"url": [f"The video is longer than {limit} minutes."]})
+
+
 def download_audio(video_url, target_dir):
     """Download the audio track of a video and return the file path."""
     options = build_download_options(target_dir)
     try:
         with yt_dlp.YoutubeDL(options) as downloader:
-            info = downloader.extract_info(video_url, download=True)
+            info = downloader.extract_info(video_url, download=False)
+            check_video_length(info)
+            info = downloader.process_ie_result(info, download=True)
             return downloader.prepare_filename(info)
     except yt_dlp.utils.DownloadError as error:
         logger.warning("Download of %s failed: %s", video_url, error)
