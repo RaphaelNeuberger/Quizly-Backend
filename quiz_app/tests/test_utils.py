@@ -110,6 +110,13 @@ class DownloadAndTranscribeTests(TestCase):
         with self.assertRaises(ValidationError):
             utils.transcribe_audio("audio.webm")
 
+    @patch("quiz_app.utils.load_whisper_model")
+    def test_missing_ffmpeg_raises_clear_error(self, load_model):
+        """Without FFmpeg a clear 500 error is raised."""
+        load_model.return_value.transcribe.side_effect = FileNotFoundError
+        with self.assertRaisesMessage(QuizGenerationFailed, "FFmpeg"):
+            utils.transcribe_audio("audio.webm")
+
     @patch("quiz_app.utils.transcribe_audio", return_value="Text")
     @patch("quiz_app.utils.download_audio", return_value="audio.webm")
     def test_transcribe_video(self, download, transcribe):

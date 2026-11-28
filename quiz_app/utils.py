@@ -109,7 +109,10 @@ def load_whisper_model():
 
 def transcribe_audio(audio_path):
     """Transcribe an audio file with Whisper and return the text."""
-    result = load_whisper_model().transcribe(audio_path, fp16=False)
+    try:
+        result = load_whisper_model().transcribe(audio_path, fp16=False)
+    except FileNotFoundError:
+        raise QuizGenerationFailed("FFmpeg is not installed.")
     transcript = result.get("text", "").strip()
     if not transcript:
         raise ValidationError({"url": ["The video contains no speech."]})
